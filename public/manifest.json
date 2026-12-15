@@ -1,0 +1,46 @@
+{
+  "name": "Elite Operates",
+  "short_name": "Elite",
+  "description": "Professional property management system",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#8B4513",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/images/logo.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/images/appleiconshortcut.jpeg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ],
+  "categories": ["business", "productivity"],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "url": "/admin/dashboard",
+      "description": "Go to admin dashboard"
+    },
+    {
+      "name": "Properties",
+      "short_name": "Properties",
+      "url": "/admin/properties",
+      "description": "Manage properties"
+    },
+    {
+      "name": "Sales Report",
+      "short_name": "Report",
+      "url": "/admin/reports/sales",
+      "description": "View sales report"
+    }
+  ]
+}
