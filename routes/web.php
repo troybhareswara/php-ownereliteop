@@ -54,7 +54,7 @@ Route::prefix('client')
 // JSON API Routes (Session-authenticated + Policy/Role protected)
 Route::prefix('api')
     ->name('api.')
-    ->middleware('auth')
+    ->middleware(['auth', 'throttle:60,1'])
     ->group(function () {
         // Properties
         Route::get('/properties', [PropertyApiController::class, 'index'])->name('properties.index');
@@ -83,8 +83,12 @@ Route::prefix('api')
             Route::put('/users/{user}', [UserApiController::class, 'update'])->name('users.update');
             Route::delete('/users/{user}', [UserApiController::class, 'destroy'])->name('users.destroy');
 
-            Route::get('/reports/sales', [SalesReportApiController::class, 'index'])->name('reports.sales');
-            Route::post('/upload', [UploadApiController::class, 'store'])->name('upload');
+            Route::get('/reports/sales', [SalesReportApiController::class, 'index'])
+                ->middleware('throttle:15,1')
+                ->name('reports.sales');
+            Route::post('/upload', [UploadApiController::class, 'store'])
+                ->middleware('throttle:15,1')
+                ->name('upload');
         });
 
         // Notifications

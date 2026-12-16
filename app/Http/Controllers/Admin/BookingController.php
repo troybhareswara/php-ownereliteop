@@ -9,6 +9,7 @@ use App\Models\Booking;
 use App\Models\Property;
 use App\Models\Setting;
 use App\Services\BookingService;
+use DateTimeImmutable;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,8 +26,8 @@ class BookingController extends Controller
         $search = trim((string) $request->query('search', ''));
         $propertyFilter = (string) $request->query('property', 'all');
         $statusFilter = (string) $request->query('status', 'all');
-        $dateFrom = trim((string) $request->query('date_from', ''));
-        $dateTo = trim((string) $request->query('date_to', ''));
+        $dateFrom = $this->sanitizeDateFilter($request->query('date_from', ''));
+        $dateTo = $this->sanitizeDateFilter($request->query('date_to', ''));
         $issuesOnly = $request->boolean('issues');
 
         // Compute data issues across all bookings once so duplicate detection is accurate
@@ -157,5 +158,20 @@ class BookingController extends Controller
         return redirect()
             ->route('admin.bookings.index')
             ->with('toast', ['type' => 'success', 'message' => 'Booking deleted successfully']);
+    }
+
+    private function sanitizeDateFilter(mixed $raw): string
+    {
+        $value = trim((string) $raw);
+        if ($value === '') {
+            return '';
+        }
+
+        $parsed = DateTimeImmutable::createFromFormat('Y-m-d', $value);
+        if ($parsed === false || $parsed->format('Y-m-d') !== $value) {
+            return '';
+        }
+
+        return $value;
     }
 }

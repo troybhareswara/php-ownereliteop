@@ -106,34 +106,52 @@ class SalesReportService
         return response()->streamDownload(function () use ($reportData, $propertyName, $year): void {
             $handle = fopen('php://output', 'w');
 
-            fputcsv($handle, ["Sales Report - {$year}"]);
-            fputcsv($handle, ['Property', $propertyName]);
-            fputcsv($handle, ['Generated', now()->setTimezone(config('app.display_timezone', 'Asia/Makassar'))->format('Y-m-d H:i')]);
-            fputcsv($handle, []);
+            $this->writeCsvRow($handle, ["Sales Report - {$year}"]);
+            $this->writeCsvRow($handle, ['Property', $propertyName]);
+            $this->writeCsvRow($handle, ['Generated', now()->setTimezone(config('app.display_timezone', 'Asia/Makassar'))->format('Y-m-d H:i')]);
+            $this->writeCsvRow($handle, []);
 
-            fputcsv($handle, ['SUMMARY']);
-            fputcsv($handle, ['Total Bookings', $reportData['summary']['totalBookings']]);
-            fputcsv($handle, ['Total Revenue', $reportData['summary']['totalRevenue']]);
-            fputcsv($handle, ['Average Booking Value', round($reportData['summary']['avgBookingValue'], 2)]);
-            fputcsv($handle, ['Completion Rate', number_format($reportData['summary']['completionRate'], 1).'%']);
-            fputcsv($handle, []);
+            $this->writeCsvRow($handle, ['SUMMARY']);
+            $this->writeCsvRow($handle, ['Total Bookings', $reportData['summary']['totalBookings']]);
+            $this->writeCsvRow($handle, ['Total Revenue', $reportData['summary']['totalRevenue']]);
+            $this->writeCsvRow($handle, ['Average Booking Value', round($reportData['summary']['avgBookingValue'], 2)]);
+            $this->writeCsvRow($handle, ['Completion Rate', number_format($reportData['summary']['completionRate'], 1).'%']);
+            $this->writeCsvRow($handle, []);
 
-            fputcsv($handle, ['BY MONTH']);
-            fputcsv($handle, ['Month', 'Bookings', 'Revenue']);
+            $this->writeCsvRow($handle, ['BY MONTH']);
+            $this->writeCsvRow($handle, ['Month', 'Bookings', 'Revenue']);
             foreach ($reportData['byMonth'] as $m) {
-                fputcsv($handle, [$m['monthName'], $m['bookings'], $m['revenue']]);
+                $this->writeCsvRow($handle, [$m['monthName'], $m['bookings'], $m['revenue']]);
             }
-            fputcsv($handle, []);
+            $this->writeCsvRow($handle, []);
 
-            fputcsv($handle, ['BY PROPERTY']);
-            fputcsv($handle, ['Property', 'Bookings', 'Revenue', 'Share %']);
+            $this->writeCsvRow($handle, ['BY PROPERTY']);
+            $this->writeCsvRow($handle, ['Property', 'Bookings', 'Revenue', 'Share %']);
             foreach ($reportData['byProperty'] as $p) {
-                fputcsv($handle, [$p['name'], $p['bookings'], $p['revenue'], number_format($p['percentage'], 1).'%']);
+                $this->writeCsvRow($handle, [$p['name'], $p['bookings'], $p['revenue'], number_format($p['percentage'], 1).'%']);
             }
 
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    private function writeCsvRow($handle, array $row): void
+    {
+        fputcsv($handle, array_map(fn ($cell) => $this->sanitizeCsvCell($cell), $row));
+    }
+
+    private function sanitizeCsvCell(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        if (preg_match('/^[\t\r\n ]*[=+\-@]/', $value) === 1 || in_array($value[0], ["\t", "\r"], true)) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 }

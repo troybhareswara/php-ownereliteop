@@ -51,7 +51,11 @@ class UserApiController extends Controller
 
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
-        $updated = $this->userService->update($user, $request->validated());
+        try {
+            $updated = $this->userService->update($user, $request->validated(), $request->user());
+        } catch (DomainException $e) {
+            return response()->json(['error' => $e->getMessage()], 400);
+        }
 
         return response()->json([
             'data' => UserResource::make($updated),

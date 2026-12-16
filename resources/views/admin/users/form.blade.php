@@ -140,10 +140,10 @@
                                 id="password"
                                 name="password"
                                 :type="showPassword ? 'text' : 'password'"
-                                minlength="8"
+                                minlength="10"
                                 @if (! $user) required @endif
                                 class="w-full h-11 pl-4 pr-11 text-sm bg-stone-50 border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B4513]/40 focus:border-[#8B4513]/50 transition-colors placeholder:text-stone-400"
-                                placeholder="Minimum 8 characters"
+                                placeholder="Min. 10 chars (upper, lower & number)"
                             >
                             <button
                                 type="button"

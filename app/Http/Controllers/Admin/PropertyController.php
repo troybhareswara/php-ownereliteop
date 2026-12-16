@@ -96,9 +96,11 @@ class PropertyController extends Controller
                 $request->file('thumbnail')
             );
         } catch (\Throwable $e) {
+            report($e);
+
             return back()
                 ->withInput()
-                ->withErrors(['thumbnail' => 'Failed to save property photo: '.$e->getMessage()]);
+                ->withErrors(['thumbnail' => 'Failed to save property photo. Please ensure the file is a valid image and try again.']);
         }
 
         return redirect()
@@ -131,9 +133,11 @@ class PropertyController extends Controller
                 $request->boolean('remove_thumbnail')
             );
         } catch (\Throwable $e) {
+            report($e);
+
             return back()
                 ->withInput()
-                ->withErrors(['thumbnail' => 'Failed to update property photo: '.$e->getMessage()]);
+                ->withErrors(['thumbnail' => 'Failed to update property photo. Please ensure the file is a valid image and try again.']);
         }
 
         return redirect()

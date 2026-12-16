@@ -19,7 +19,7 @@ class SalesReportController extends Controller
     public function index(Request $request): View
     {
         $currentYear = (int) now()->format('Y');
-        $selectedYear = (int) $request->query('year', $currentYear);
+        $selectedYear = $this->resolveYear($request, $currentYear);
         $selectedProperty = (string) $request->query('propertyId', 'all');
 
         $availableYears = collect(range(0, 5))->map(fn (int $i) => $currentYear - $i)->all();
@@ -52,7 +52,7 @@ class SalesReportController extends Controller
 
     public function exportCsv(Request $request): StreamedResponse
     {
-        $selectedYear = (int) $request->query('year', now()->format('Y'));
+        $selectedYear = $this->resolveYear($request);
         $selectedProperty = (string) $request->query('propertyId', 'all');
 
         $reportData = $this->salesReportService->generate(
@@ -69,7 +69,7 @@ class SalesReportController extends Controller
 
     public function print(Request $request): View
     {
-        $selectedYear = (int) $request->query('year', now()->format('Y'));
+        $selectedYear = $this->resolveYear($request);
         $selectedProperty = (string) $request->query('propertyId', 'all');
 
         $reportData = $this->salesReportService->generate(
@@ -86,5 +86,19 @@ class SalesReportController extends Controller
             'selectedYear',
             'propertyName'
         ));
+    }
+
+    private function resolveYear(Request $request, ?int $defaultYear = null): int
+    {
+        $fallback = $defaultYear ?? (int) now()->format('Y');
+        $raw = $request->query('year');
+
+        if ($raw === null || $raw === '' || filter_var($raw, FILTER_VALIDATE_INT) === false) {
+            return $fallback;
+        }
+
+        $year = (int) $raw;
+
+        return ($year >= 2000 && $year <= 2100) ? $year : $fallback;
     }
 }

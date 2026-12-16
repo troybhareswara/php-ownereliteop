@@ -15,8 +15,13 @@ class SalesReportApiController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $year = (int) $request->query('year', now()->format('Y'));
-        $propertyId = $request->query('propertyId');
+        $validated = $request->validate([
+            'year' => ['nullable', 'integer', 'between:2000,2100'],
+            'propertyId' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $year = (int) ($validated['year'] ?? now()->format('Y'));
+        $propertyId = $validated['propertyId'] ?? null;
 
         return response()->json([
             'data' => $this->salesReportService->generate($year, $propertyId),

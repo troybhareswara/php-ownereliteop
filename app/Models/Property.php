@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PropertyService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -106,19 +107,14 @@ class Property extends Model
     }
 
     /**
-     * Only return a public URL when the file actually exists on disk.
+     * Only return a public URL when the file actually exists inside uploads/properties.
      */
     public function thumbnailUrl(): ?string
     {
-        if (! $this->thumbnail_path) {
+        if (PropertyService::resolveSafeUploadPath($this->thumbnail_path) === null) {
             return null;
         }
 
-        $relative = ltrim($this->thumbnail_path, '/');
-        if (! file_exists(public_path($relative))) {
-            return null;
-        }
-
-        return asset($relative);
+        return asset('uploads/properties/'.basename((string) $this->thumbnail_path));
     }
 }

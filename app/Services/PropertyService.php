@@ -11,6 +11,8 @@ use RuntimeException;
 
 class PropertyService
 {
+    public const SAFE_THUMBNAIL_REGEX = '#^/uploads/properties/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:jpe?g|png|webp|gif|avif|bmp)$#i';
+
     private const MIME_EXTENSION_MAP = [
         'image/jpeg' => 'jpg',
         'image/jpg' => 'jpg',
@@ -22,10 +24,52 @@ class PropertyService
         'image/x-ms-bmp' => 'bmp',
     ];
 
+    public static function isSafeThumbnailPath(?string $path): bool
+    {
+        if (! is_string($path) || $path === '') {
+            return false;
+        }
+
+        if (str_contains($path, '..') || str_contains($path, '\\') || str_contains($path, "\0")) {
+            return false;
+        }
+
+        return preg_match(self::SAFE_THUMBNAIL_REGEX, $path) === 1;
+    }
+
+    public static function resolveSafeUploadPath(?string $thumbnailPath): ?string
+    {
+        if (! is_string($thumbnailPath) || trim($thumbnailPath) === '') {
+            return null;
+        }
+
+        $normalized = '/'.ltrim(trim($thumbnailPath), '/');
+        if (! self::isSafeThumbnailPath($normalized)) {
+            return null;
+        }
+
+        $baseDir = realpath(public_path('uploads/properties'));
+        if ($baseDir === false) {
+            return null;
+        }
+
+        $filename = basename($normalized);
+        $fullPath = realpath($baseDir.DIRECTORY_SEPARATOR.$filename);
+        if ($fullPath === false || ! is_file($fullPath)) {
+            return null;
+        }
+
+        if (! str_starts_with($fullPath, $baseDir.DIRECTORY_SEPARATOR)) {
+            return null;
+        }
+
+        return $fullPath;
+    }
+
     public function storeThumbnail(UploadedFile $file): string
     {
         if (! $file->isValid()) {
-            throw new RuntimeException($file->getErrorMessage() ?: 'Uploaded photo is invalid.');
+            throw new RuntimeException('Uploaded photo is invalid.');
         }
 
         $directory = public_path('uploads/properties');
@@ -34,39 +78,73 @@ class PropertyService
         }
 
         $mime = strtolower((string) $file->getMimeType());
-        $extension = self::MIME_EXTENSION_MAP[$mime]
-            ?? strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'jpg');
-
-        if ($extension === 'jpeg') {
-            $extension = 'jpg';
+        if (! isset(self::MIME_EXTENSION_MAP[$mime])) {
+            throw new RuntimeException('Unsupported image format.');
         }
 
+        $extension = self::MIME_EXTENSION_MAP[$mime];
         $filename = Str::uuid()->toString().'.'.$extension;
-        $file->move($directory, $filename);
+        $targetPath = $directory.DIRECTORY_SEPARATOR.$filename;
+
+        if (! $this->reencodeImageWithoutExif($file->getPathname(), $targetPath, $extension)) {
+            $file->move($directory, $filename);
+        }
 
         return '/uploads/properties/'.$filename;
     }
 
+    private function reencodeImageWithoutExif(string $sourcePath, string $targetPath, string $extension): bool
+    {
+        if (! in_array($extension, ['jpg', 'png', 'webp'], true) || ! function_exists('imagecreatefromstring')) {
+            return false;
+        }
+
+        $raw = @file_get_contents($sourcePath);
+        if ($raw === false || $raw === '') {
+            return false;
+        }
+
+        $image = @imagecreatefromstring($raw);
+        if (! $image) {
+            return false;
+        }
+
+        $saved = false;
+        try {
+            if ($extension === 'jpg') {
+                $saved = @imagejpeg($image, $targetPath, 88);
+            } elseif ($extension === 'png') {
+                imagealphablending($image, false);
+                imagesavealpha($image, true);
+                $saved = @imagepng($image, $targetPath, 6);
+            } elseif ($extension === 'webp' && function_exists('imagewebp')) {
+                imagealphablending($image, false);
+                imagesavealpha($image, true);
+                $saved = @imagewebp($image, $targetPath, 85);
+            }
+        } finally {
+            imagedestroy($image);
+        }
+
+        return $saved && is_file($targetPath);
+    }
+
     public function deleteFileIfExists(?string $thumbnailPath): void
     {
-        if (! $thumbnailPath) {
+        $fullPath = self::resolveSafeUploadPath($thumbnailPath);
+        if ($fullPath === null) {
             return;
         }
 
-        $relative = ltrim($thumbnailPath, '/');
-        if (! str_starts_with($relative, 'uploads/properties/')) {
-            return;
-        }
-
-        $fullPath = public_path($relative);
-        if (File::isFile($fullPath)) {
-            File::delete($fullPath);
-        }
+        File::delete($fullPath);
     }
 
     public function create(array $data, ?UploadedFile $thumbnail = null): Property
     {
         $thumbnailPath = $data['thumbnail_path'] ?? null;
+        if ($thumbnailPath !== null && $thumbnailPath !== '' && ! self::isSafeThumbnailPath($thumbnailPath)) {
+            throw new RuntimeException('Invalid thumbnail path.');
+        }
 
         if ($thumbnail !== null) {
             $thumbnailPath = $this->storeThumbnail($thumbnail);
@@ -108,6 +186,10 @@ class PropertyService
             $this->deleteFileIfExists($oldPath);
             $newPath = null;
         } elseif (! empty($data['thumbnail_path']) && $data['thumbnail_path'] !== $oldPath) {
+            if (! self::isSafeThumbnailPath($data['thumbnail_path'])) {
+                throw new RuntimeException('Invalid thumbnail path.');
+            }
+
             if ($oldPath) {
                 $this->deleteFileIfExists($oldPath);
             }

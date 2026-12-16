@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\Property;
 use Carbon\Carbon;
 use DomainException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class BookingService
 {
@@ -46,21 +48,25 @@ class BookingService
 
         $status = $data['status'] ?? Booking::STATUS_PENDING;
 
-        if ($status !== Booking::STATUS_CANCELLED && $this->checkOverlap($data['property_id'], $checkIn, $checkOut)) {
-            throw new DomainException('This property is already booked for the selected dates.');
-        }
+        return DB::transaction(function () use ($data, $checkIn, $checkOut, $status): Booking {
+            Property::query()->whereKey($data['property_id'])->lockForUpdate()->first();
 
-        return Booking::create([
-            'property_id' => $data['property_id'],
-            'guest_name' => trim($data['guest_name']),
-            'booking_code' => $this->cleanNullable($data['booking_code'] ?? null),
-            'guest_email' => $this->cleanNullable($data['guest_email'] ?? null),
-            'guest_phone' => $this->cleanNullable($data['guest_phone'] ?? null),
-            'check_in' => $checkIn,
-            'check_out' => $checkOut,
-            'price' => (float) $data['price'],
-            'status' => $status,
-        ]);
+            if ($status !== Booking::STATUS_CANCELLED && $this->checkOverlap($data['property_id'], $checkIn, $checkOut)) {
+                throw new DomainException('This property is already booked for the selected dates.');
+            }
+
+            return Booking::create([
+                'property_id' => $data['property_id'],
+                'guest_name' => trim($data['guest_name']),
+                'booking_code' => $this->cleanNullable($data['booking_code'] ?? null),
+                'guest_email' => $this->cleanNullable($data['guest_email'] ?? null),
+                'guest_phone' => $this->cleanNullable($data['guest_phone'] ?? null),
+                'check_in' => $checkIn,
+                'check_out' => $checkOut,
+                'price' => (float) $data['price'],
+                'status' => $status,
+            ]);
+        });
     }
 
     public function update(Booking $booking, array $data): Booking
@@ -81,36 +87,40 @@ class BookingService
             throw new DomainException('Check-out date must be after check-in date.');
         }
 
-        if ($newStatus !== Booking::STATUS_CANCELLED && $this->checkOverlap($propertyId, $checkIn, $checkOut, $booking->id)) {
-            throw new DomainException('This property is already booked for the selected dates.');
-        }
+        return DB::transaction(function () use ($booking, $data, $propertyId, $checkIn, $checkOut, $newStatus): Booking {
+            Property::query()->whereKey($propertyId)->lockForUpdate()->first();
 
-        $payload = [
-            'property_id' => $propertyId,
-            'check_in' => $checkIn,
-            'check_out' => $checkOut,
-            'status' => $newStatus,
-        ];
+            if ($newStatus !== Booking::STATUS_CANCELLED && $this->checkOverlap($propertyId, $checkIn, $checkOut, $booking->id)) {
+                throw new DomainException('This property is already booked for the selected dates.');
+            }
 
-        if (array_key_exists('guest_name', $data)) {
-            $payload['guest_name'] = trim((string) $data['guest_name']);
-        }
-        if (array_key_exists('booking_code', $data)) {
-            $payload['booking_code'] = $this->cleanNullable($data['booking_code']);
-        }
-        if (array_key_exists('guest_email', $data)) {
-            $payload['guest_email'] = $this->cleanNullable($data['guest_email']);
-        }
-        if (array_key_exists('guest_phone', $data)) {
-            $payload['guest_phone'] = $this->cleanNullable($data['guest_phone']);
-        }
-        if (array_key_exists('price', $data)) {
-            $payload['price'] = (float) $data['price'];
-        }
+            $payload = [
+                'property_id' => $propertyId,
+                'check_in' => $checkIn,
+                'check_out' => $checkOut,
+                'status' => $newStatus,
+            ];
 
-        $booking->update($payload);
+            if (array_key_exists('guest_name', $data)) {
+                $payload['guest_name'] = trim((string) $data['guest_name']);
+            }
+            if (array_key_exists('booking_code', $data)) {
+                $payload['booking_code'] = $this->cleanNullable($data['booking_code']);
+            }
+            if (array_key_exists('guest_email', $data)) {
+                $payload['guest_email'] = $this->cleanNullable($data['guest_email']);
+            }
+            if (array_key_exists('guest_phone', $data)) {
+                $payload['guest_phone'] = $this->cleanNullable($data['guest_phone']);
+            }
+            if (array_key_exists('price', $data)) {
+                $payload['price'] = (float) $data['price'];
+            }
 
-        return $booking->fresh('property');
+            $booking->update($payload);
+
+            return $booking->fresh('property');
+        });
     }
 
     public function delete(Booking $booking): void

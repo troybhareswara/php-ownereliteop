@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Services\PropertyService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdatePropertyRequest extends FormRequest
 {
@@ -62,10 +64,10 @@ class UpdatePropertyRequest extends FormRequest
             'name' => ['sometimes', 'required', 'string', 'min:2', 'max:255'],
             'address' => ['sometimes', 'required', 'string'],
             'owner_ids' => ['sometimes', 'required', 'array', 'min:1'],
-            'owner_ids.*' => ['required', 'string', 'distinct', 'exists:users,id'],
-            'owner_id' => ['sometimes', 'required', 'string', 'exists:users,id'],
+            'owner_ids.*' => ['required', 'string', 'distinct', Rule::exists('users', 'id')->where('role', 'CLIENT')],
+            'owner_id' => ['sometimes', 'required', 'string', Rule::exists('users', 'id')->where('role', 'CLIENT')],
             'thumbnail' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp,gif,avif,bmp', 'max:10240'],
-            'thumbnail_path' => ['nullable', 'string', 'max:255'],
+            'thumbnail_path' => ['nullable', 'string', 'max:255', 'regex:'.PropertyService::SAFE_THUMBNAIL_REGEX],
             'remove_thumbnail' => ['nullable', 'boolean'],
         ];
     }

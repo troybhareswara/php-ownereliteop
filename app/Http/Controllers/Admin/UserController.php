@@ -85,7 +85,13 @@ class UserController extends Controller
 
     public function update(UpdateUserRequest $request, User $user): RedirectResponse
     {
-        $this->userService->update($user, $request->validated());
+        try {
+            $this->userService->update($user, $request->validated(), $request->user());
+        } catch (DomainException $e) {
+            return back()
+                ->withInput($request->except('password'))
+                ->withErrors(['role' => $e->getMessage()]);
+        }
 
         return redirect()
             ->route('admin.users.index')

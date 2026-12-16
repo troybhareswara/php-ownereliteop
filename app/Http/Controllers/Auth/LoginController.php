@@ -48,30 +48,35 @@ class LoginController extends Controller
         $email = strtolower(trim($credentials['email']));
         $ip = $request->ip() ?: 'unknown';
 
-        $ipKey = 'login:ip:'.$ip;
-        $emailKey = 'login:email:'.$email;
+        $ipKey = 'login:ip:'.sha1($ip);
+        $attemptKey = 'login:attempt:'.sha1($email.'|'.$ip);
+        $maxIpAttempts = self::MAX_ATTEMPTS * 5;
 
-        if (RateLimiter::tooManyAttempts($ipKey, self::MAX_ATTEMPTS)) {
+        if (RateLimiter::tooManyAttempts($ipKey, $maxIpAttempts)) {
             $retryAfter = RateLimiter::availableIn($ipKey);
 
             return $this->lockoutResponse($request, $retryAfter);
         }
 
-        if (RateLimiter::tooManyAttempts($emailKey, self::MAX_ATTEMPTS)) {
-            $retryAfter = RateLimiter::availableIn($emailKey);
+        if (RateLimiter::tooManyAttempts($attemptKey, self::MAX_ATTEMPTS)) {
+            $retryAfter = RateLimiter::availableIn($attemptKey);
 
             return $this->lockoutResponse($request, $retryAfter);
         }
 
         if (! Auth::attempt(['email' => $email, 'password' => $credentials['password']])) {
             RateLimiter::hit($ipKey, self::LOCKOUT_SECONDS);
-            RateLimiter::hit($emailKey, self::LOCKOUT_SECONDS);
+            RateLimiter::hit($attemptKey, self::LOCKOUT_SECONDS);
 
-            if (RateLimiter::tooManyAttempts($emailKey, self::MAX_ATTEMPTS)) {
-                return $this->lockoutResponse($request, RateLimiter::availableIn($emailKey));
+            if (RateLimiter::tooManyAttempts($attemptKey, self::MAX_ATTEMPTS)) {
+                return $this->lockoutResponse($request, RateLimiter::availableIn($attemptKey));
             }
 
-            $remaining = max(0, self::MAX_ATTEMPTS - RateLimiter::attempts($emailKey));
+            if (RateLimiter::tooManyAttempts($ipKey, $maxIpAttempts)) {
+                return $this->lockoutResponse($request, RateLimiter::availableIn($ipKey));
+            }
+
+            $remaining = max(0, self::MAX_ATTEMPTS - RateLimiter::attempts($attemptKey));
 
             return back()
                 ->withInput($request->only('email'))
@@ -79,8 +84,7 @@ class LoginController extends Controller
                 ->with('remaining_attempts', $remaining);
         }
 
-        RateLimiter::clear($ipKey);
-        RateLimiter::clear($emailKey);
+        RateLimiter::clear($attemptKey);
 
         $request->session()->regenerate();
 

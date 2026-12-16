@@ -21,8 +21,10 @@ class PropertyApiController extends Controller
     {
         $user = $request->user();
 
-        $query = Property::query()->with(['owner', 'owners'])->orderByDesc('created_at');
-        if (! $user->isAdmin()) {
+        $query = Property::query()->orderByDesc('created_at');
+        if ($user->isAdmin()) {
+            $query->with(['owner', 'owners']);
+        } else {
             $query->ownedBy($user->id);
         }
 
@@ -37,7 +39,9 @@ class PropertyApiController extends Controller
     {
         $this->authorize('view', $property);
 
-        $property->load(['owner', 'owners']);
+        if ($request->user()->isAdmin()) {
+            $property->load(['owner', 'owners']);
+        }
 
         return response()->json([
             'data' => PropertyResource::make($property),

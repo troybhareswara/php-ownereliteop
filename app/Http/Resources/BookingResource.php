@@ -9,14 +9,16 @@ class BookingResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $isAdmin = $request->user()?->isAdmin() ?? false;
+
         return [
             'id' => $this->id,
             'propertyId' => $this->property_id,
             'property' => PropertyResource::make($this->whenLoaded('property')),
             'guestName' => $this->guest_name,
             'bookingCode' => $this->booking_code,
-            'guestEmail' => $this->guest_email,
-            'guestPhone' => $this->guest_phone,
+            'guestEmail' => $this->when($isAdmin, $this->guest_email),
+            'guestPhone' => $this->when($isAdmin, $this->guest_phone),
             'checkIn' => $this->check_in?->toISOString(),
             'checkOut' => $this->check_out?->toISOString(),
             'price' => (float) $this->price,
